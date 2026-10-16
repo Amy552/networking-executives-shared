@@ -4,6 +4,20 @@ import { LocationPicker, CityPicker } from "./LocationPicker.jsx";
 import { RichTextEditor } from "./RichTextEditor.jsx";
 import { ImageCropper, useImageCropper } from "./ImageCropper.jsx";
 import { EVENT_TYPES, DEFAULT_EVENT } from "../schemas/event.js";
+import {
+  US_TIMEZONE_OPTIONS,
+  getTimezoneAbbreviation,
+  isDaylightSavingTime,
+} from "../services/timezoneService.js";
+
+const INTERNATIONAL_TIMEZONE_OPTIONS = [
+  { value: "UTC", label: "UTC" },
+  { value: "Europe/London", label: "London (GMT/BST)" },
+  { value: "Europe/Berlin", label: "Central Europe (CET/CEST)" },
+  { value: "Asia/Kolkata", label: "India (IST)" },
+  { value: "Asia/Tokyo", label: "Japan (JST)" },
+  { value: "Australia/Sydney", label: "Sydney (AEST/AEDT)" },
+];
 
 /**
  * EventForm Component
@@ -96,6 +110,33 @@ export function EventForm({
       setImagePreview(formData.eventImage);
     }
   }, [formData?.eventImage, hasMounted]);
+
+  // Auto-fill timezone from the browser when format is virtual and no timezone is set.
+  // In-person and hybrid events get their timezone from the LocationPicker instead.
+  useEffect(() => {
+    const format = (formData?.eventType || formData?.eventFormat || "").toLowerCase();
+    const isVirtualOnly = format === "virtual";
+    if (!isVirtualOnly || formData?.timezone) return;
+
+    let browserTz;
+    try {
+      browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      browserTz = "America/Chicago";
+    }
+    const allOptions = [...US_TIMEZONE_OPTIONS, ...INTERNATIONAL_TIMEZONE_OPTIONS];
+    const known = allOptions.some((o) => o.value === browserTz);
+    const tz = known ? browserTz : "America/Chicago";
+    const eventDate = (() => {
+      const raw = formData?.startDateTime;
+      if (!raw) return new Date();
+      const d = raw instanceof Date ? raw : new Date(raw);
+      return isNaN(d.getTime()) ? new Date() : d;
+    })();
+    const isDST = isDaylightSavingTime(eventDate, tz);
+    const abbr = getTimezoneAbbreviation(tz, isDST);
+    updateFields({ timezone: tz, timeZoneAbbr: abbr });
+  }, [formData?.eventType, formData?.eventFormat]);
 
   // Handle organization selection (admin only)
   const handleCompanySelect = useCallback((e) => {
@@ -965,6 +1006,48 @@ export function EventForm({
                     <p className="mt-1 text-sm text-red-500">{fieldError("virtualLink")}</p>
                   )}
                 </div>
+
+                {/* Timezone picker — virtual events have no address to derive a zone from */}
+                {!showLocation && (
+                  <div className="w-full">
+                    <label className="text-base font-medium text-[#2D2C3C]">
+                      Time Zone <span className="text-[#c9a34e]">*</span>
+                    </label>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Shown alongside the event time so attendees know when to join.
+                    </p>
+                    <select
+                      value={formData?.timezone || ""}
+                      onChange={(e) => {
+                        const tz = e.target.value;
+                        if (!tz) return;
+                        const eventDate = (() => {
+                          const raw = formData?.startDateTime;
+                          if (!raw) return new Date();
+                          const d = raw instanceof Date ? raw : new Date(raw);
+                          return isNaN(d.getTime()) ? new Date() : d;
+                        })();
+                        const isDST = isDaylightSavingTime(eventDate, tz);
+                        const abbr = getTimezoneAbbreviation(tz, isDST);
+                        updateFields({ timezone: tz, timeZoneAbbr: abbr });
+                      }}
+                      disabled={isSubmitting}
+                      className="mt-1 w-full rounded-lg border border-gray-300 p-3 text-black shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    >
+                      <option value="">Select time zone</option>
+                      <optgroup label="United States">
+                        {US_TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz.value} value={tz.value}>{tz.label}</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="International">
+                        {INTERNATIONAL_TIMEZONE_OPTIONS.map((tz) => (
+                          <option key={tz.value} value={tz.value}>{tz.label}</option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                )}
               </>
             )}
           </section>
