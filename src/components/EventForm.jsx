@@ -521,6 +521,11 @@ export function EventForm({
                 If people sign up on your own site or a ticketing page, paste that link here.
                 Leave it blank and NsightIndex captures registrations for you.
               </p>
+              <p className="mt-1 text-sm text-gray-500">
+                Selling tickets elsewhere but still want QR check-in and analytics? Turn on
+                registration below and choose &ldquo;I sell tickets elsewhere&rdquo;. This is
+                part of the Corporate plan.
+              </p>
               <input
                 type="url"
                 value={formData?.eventLink || ""}
