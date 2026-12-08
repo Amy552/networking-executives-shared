@@ -522,8 +522,8 @@ export function EventForm({
                 Leave it blank and NsightIndex captures registrations for you.
               </p>
               <p className="mt-1 text-sm text-gray-500">
-                Selling tickets elsewhere but still want QR check-in and analytics? Turn on
-                registration below and choose &ldquo;I sell tickets elsewhere&rdquo;. This is
+                Selling tickets elsewhere but still want QR check-in and analytics? At the end of
+                this form, turn on registration and choose &ldquo;I sell tickets elsewhere&rdquo;. This is
                 part of the Corporate plan.
               </p>
               <input
